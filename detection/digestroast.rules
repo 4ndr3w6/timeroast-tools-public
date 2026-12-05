@@ -1,0 +1,21 @@
+# DigestRoast / Netlogon credential-egress detection (DCERPC over SMB \PIPE\netlogon, TCP 445)
+# Interface: MS-NRPC (Netlogon) UUID 12345678-1234-abcd-ef00-01234567cffb
+# Thesis: these opnums pull password-keyed credential material over MS-NRPC,
+# NOT DRSUAPI -> they do not trip the 4662/replication-GUID signatures DCSync detection
+# relies on. This is the "log the netlogon pipe" rule set. Set $DC_SERVERS.
+#
+# NOTE: requires Suricata with the Rust DCERPC parser + DCERPC-over-SMB keyword support
+# (dcerpc.iface / dcerpc.opnum), e.g. Suricata 8.x. Validate against a representative
+# pcap in your own environment before relying on them:
+#   suricata -r digestroast.pcap -S digestroast.rules -l ./out ; cat out/fast.log
+
+# --- DigestRoast proper: opnum 24 NetrLogonComputeServerDigest (the timeroast sister) ---
+alert tcp any any -> $DC_SERVERS 445 (msg:"MS-NRPC NetrLogonComputeServerDigest call (DigestRoast, opnum 24)"; flow:established,to_server; dcerpc.iface:12345678-1234-abcd-ef00-01234567cffb; dcerpc.opnum:24; classtype:attempted-recon; sid:5200020; rev:1;)
+
+# --- The full Netlogon credential-egress emitter family: 24,25 (digest) + 31,42,46 (netsync) ---
+# 24=ComputeServerDigest 25=ComputeClientDigest 31=ServerPasswordGet
+# 42=ServerTrustPasswordsGet 46=ServerGetTrustInfo  (31/42/46 return the HASH, not a MAC)
+alert tcp any any -> $DC_SERVERS 445 (msg:"MS-NRPC Netlogon credential-emitter opnum (DigestRoast/netsync family)"; flow:established,to_server; dcerpc.iface:12345678-1234-abcd-ef00-01234567cffb; dcerpc.opnum:24,25,31,42,46; classtype:attempted-recon; sid:5200021; rev:1;)
+
+# --- Volumetric: one source hitting the Netlogon digest opnum for many requests (a RID sweep) ---
+alert tcp any any -> $DC_SERVERS 445 (msg:"MS-NRPC NetrLogonComputeServerDigest sweep (DigestRoast, volumetric)"; flow:established,to_server; dcerpc.iface:12345678-1234-abcd-ef00-01234567cffb; dcerpc.opnum:24; threshold:type threshold, track by_src, count 25, seconds 60; classtype:attempted-recon; sid:5200022; rev:1;)

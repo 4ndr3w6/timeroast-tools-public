@@ -1,0 +1,10 @@
+Author: Andrew Schwartz (@4ndr3w6)
+
+hashcat mode 31350 (MS-SNTP ExtendedAuthenticator, SP800-108 KDF + HMAC-SHA512):
+reverse-engineered from a fully patched Windows Server 2025 domain controller and
+confirmed against a live DC. Module, OpenCL kernel, and pure-Python reference oracle
+by the author.
+
+Timeroast (the legacy MS-SNTP authenticator roast) is prior work by Tom Tervoort /
+Secura. See: https://www.secura.com/blog/timeroast and the Huntress writeup linked
+from the project README.

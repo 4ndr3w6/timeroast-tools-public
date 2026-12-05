@@ -1,0 +1,22 @@
+# Timeroast detection (MS-SNTP authenticated NTP over UDP/123). Set $DC_SERVERS.
+# Validate in the real engine before shipping: suricata -r sweep.pcap -S timeroast.rules -l ./out ; cat out/fast.log
+# Packet size is a baseline, not a signal: modern Windows sends the 120-byte extended form by default,
+# so the durable detector is the own-RID check (a member only asks the DC to sign for its own machine
+# account) in Zeek/SIEM, see detection/own-rid-check.md. These Suricata rules are the volumetric fallback.
+
+# Volumetric sweep, size-agnostic so it catches both the 68-byte and 120-byte forms.
+# dsize>56 selects authenticated requests (plain NTP client is 48); byte_test keeps it to client-mode (mode 3).
+alert udp any any -> $DC_SERVERS 123 (msg:"MS-SNTP authenticated-NTP sweep to DC (Timeroast, either form)"; dsize:>56; byte_test:1,=,3,0,bitmask 0x07; threshold:type threshold, track by_src, count 25, seconds 60; classtype:attempted-recon; sid:5200010; rev:1;)
+
+# Extended old-key flag. A hypothesis to baseline, not a verdict: a legitimate client around a
+# machine-password rotation could set USE_OLDKEY_VERSION. Capture your own fleet before trusting it.
+alert udp any any -> $DC_SERVERS 123 (msg:"MS-SNTP ExtendedAuthenticator USE_OLDKEY_VERSION"; dsize:120; content:"|01|"; offset:53; depth:1; classtype:attempted-recon; sid:5200002; rev:1;)
+
+# Tool-attribution fingerprints. Fire on the tool captures, silent on a real chrony client.
+# A one-line edit to either tool breaks these, so keep them for telling which tool, not for coverage.
+alert udp any any -> $DC_SERVERS 123 (msg:"Timeroast tool fingerprint: SecuraBV timeroast.py"; dsize:68; content:"|db 00 11 e9|"; offset:0; depth:4; content:"|e1 b8 42 8b ff bf cd 0a|"; offset:40; depth:8; classtype:attempted-recon; sid:5200005; rev:1;)
+alert udp any any -> $DC_SERVERS 123 (msg:"Timeroast tool fingerprint: timeroast-ng"; dsize:68; content:"|23 02 0a 00|"; offset:0; depth:4; content:"|00 00 00 00 00 00 00 00|"; offset:40; depth:8; classtype:attempted-recon; sid:5200006; rev:1;)
+
+# Do NOT ship a rule that alerts on a 120-byte request alone: on a modern fleet that fires on every
+# Windows member doing normal time sync. Do NOT ship a rule on a zero 16-byte MAC: legitimate members
+# send exactly that. The attack is in the sweep and in cracking the response, not in one request.

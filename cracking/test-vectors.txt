@@ -1,0 +1,15 @@
+# Known-answer vectors. Synthetic (not captures), safe to publish. Check your implementation against these.
+
+# --- extended Timeroast (hashcat 31350, $sntp-ms-sha512$) ---
+password : Summer2026!
+NThash   : 41aed72cec76816423703d8e545eea31
+RID      : 1104
+hash     : $sntp-ms-sha512$1104$a24990178f8f309a190f08c9a8c5000ce126eef19b236b50cc680d592057cd1ec872d3de6b7fdc47d8a865cae2c5c277d8842f3d1a8b7b6bb0c06bbffebb6307$1c0400e90000000800000291564d5450000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+
+# --- DigestRoast (hashcat 31300, $sntp-ms$, MD5(NThash || message)) ---
+# message  : "DigestRoast" (hex 446967657374526f617374)
+# verify   : MD5(NThash || b"DigestRoast") == the NewMessageDigest opnum 24 returns
+# example (synthetic; NThash = MD4(UTF-16LE("Summer2026!")) = 41aed72cec76816423703d8e545eea31):
+#   message           = "DigestRoast"  (hex 446967657374526f617374)
+#   MD5(NThash||msg)  = b0ebf0d00c3d4d408176e71807c3a8cd
+#   hash line         = $sntp-ms$b0ebf0d00c3d4d408176e71807c3a8cd$446967657374526f617374
